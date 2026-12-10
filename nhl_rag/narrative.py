@@ -9,7 +9,7 @@ re-renders every document.
 import hashlib
 
 # Stored on every document; a document with an older version gets re-rendered.
-RENDERER_VERSION = "v1"
+RENDERER_VERSION = "v2"  # v2: shootout sections no longer say "No goals or penalties" above the goal
 
 # The API's penalty codes (descKey) mapped to readable names. Codes not
 # listed here fall back to the code with dashes turned into spaces.
@@ -134,11 +134,12 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
                 lines.append(line + ".")
         for abbrev, n in shots.items():
             total_shots[abbrev] += n
+        # No goals or penalties this period: say so, so the period still has content.
+        # (Checked before the shots line, which shootouts don't get.)
+        if not lines:
+            lines.append("No goals or penalties.")
         if desc.get("periodType") != "SO":
             lines.append(f"Shots on goal: {away['abbrev']} {shots[away['abbrev']]}, {home['abbrev']} {shots[home['abbrev']]}.")
-        # Only the shots line was added: say so, so the period still has content.
-        if len(lines) == 1:
-            lines.insert(0, "No goals or penalties.")
         sections.append({"key": _section_key(desc), "title": _period_label(desc), "lines": lines})
 
     # ---- Summary section (first): matchup and records, venue, final score, totals ----

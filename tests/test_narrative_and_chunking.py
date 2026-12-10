@@ -37,6 +37,27 @@ def test_render_contains_key_facts():
     assert [s["key"] for s in sections] == ["summary", "period_1", "period_2", "period_3", "overtime"]
 
 
+def test_shootout_section():
+    """A shootout goal is listed without an "empty period" line; a shootout
+    with no goals still gets one. Shootouts have no shots line."""
+    pbp = load()
+    goal = copy.deepcopy(next(p for p in pbp["plays"] if p.get("typeDescKey") == "goal"))
+    goal["periodDescriptor"] = {"number": 5, "periodType": "SO"}
+    goal["timeInPeriod"] = "00:00"
+
+    pbp_with_goal = copy.deepcopy(pbp)
+    pbp_with_goal["plays"].append(goal)
+    shootout = render(pbp_with_goal, None)[1][-1]
+    assert shootout["key"] == "shootout"
+    assert len(shootout["lines"]) == 1 and " GOAL " in shootout["lines"][0]
+
+    no_goal = copy.deepcopy(goal)
+    no_goal["typeDescKey"] = "missed-shot"
+    pbp_no_goal = copy.deepcopy(pbp)
+    pbp_no_goal["plays"].append(no_goal)
+    assert render(pbp_no_goal, None)[1][-1]["lines"] == ["No goals or penalties."]
+
+
 def test_render_without_standings():
     """With the warehouse unavailable, the document still renders, just without records."""
     text, _ = render(load(), None)
