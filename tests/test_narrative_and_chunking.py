@@ -1,3 +1,5 @@
+"""Unit tests for rendering, chunking and the eval set. No database needed."""
+
 import copy
 import json
 from pathlib import Path
@@ -15,15 +17,18 @@ STANDINGS = {
 
 
 def load():
+    """The fixture game's play-by-play JSON, freshly parsed."""
     return json.loads(FIXTURE.read_text())
 
 
 def test_render_is_deterministic():
+    """Same input, same text: otherwise every run would look like a change."""
     pbp = load()
     assert render(pbp, STANDINGS)[0] == render(pbp, STANDINGS)[0]
 
 
 def test_render_contains_key_facts():
+    """Score, goals, penalties, standings and sections all appear as expected."""
     text, sections = render(load(), STANDINGS)
     assert "Final score: VGK 2, MTL 3. Canadiens beat the Golden Knights in overtime." in text
     assert "05:12 GOAL MTL: Cole Caufield (wrist shot), assisted by Nick Suzuki and Lane Hutson" in text
@@ -33,12 +38,14 @@ def test_render_contains_key_facts():
 
 
 def test_render_without_standings():
+    """With the warehouse unavailable, the document still renders, just without records."""
     text, _ = render(load(), None)
     assert "Records shown" not in text
     assert "Vegas Golden Knights (VGK) at Montréal Canadiens (MTL)." in text
 
 
 def test_chunks_have_context_header_and_stable_ids():
+    """One chunk per section, IDs from section names, each with the game header and within size."""
     pbp = load()
     _, sections = render(pbp, STANDINGS)
     chunks = chunk_document("game_2026020486", title(pbp), sections)
@@ -71,6 +78,7 @@ def test_scoring_correction_changes_only_affected_chunk():
 
 
 def test_long_section_is_split_at_line_boundaries():
+    """An oversized section splits into labeled parts that rejoin to the original lines."""
     lines = [f"Line {i}: " + "word " * 40 for i in range(20)]
     chunks = chunk_document("g", "A at B, 2026-01-01", [{"key": "period_1", "title": "Period 1", "lines": lines}])
     assert len(chunks) > 1
@@ -81,6 +89,7 @@ def test_long_section_is_split_at_line_boundaries():
 
 
 def test_sections_round_trip_through_stored_text():
+    """sections_from_text(text) gives back exactly the sections render produced."""
     from nhl_rag.narrative import sections_from_text
 
     text, sections = render(load(), STANDINGS)
@@ -88,6 +97,7 @@ def test_sections_round_trip_through_stored_text():
 
 
 def test_eval_questions_point_at_chunks_that_exist():
+    """Every eval question targets a real chunk, and the scorer gives 100% / 0% at the extremes."""
     from evals.build_eval_set import questions_for_game
     from evals.run_eval import score
 
