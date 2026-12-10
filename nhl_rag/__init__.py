@@ -17,5 +17,5 @@ from dotenv import load_dotenv
 _REPO = Path(__file__).resolve().parents[1]
 
 load_dotenv(_REPO / ".env")  # this repo first: its values take priority
-_warehouse = Path(os.environ.get("WAREHOUSE_REPO_DIR", _REPO.parent / "nhldata_integrations_datawarehouse"))
+_warehouse = Path(os.environ.get("WAREHOUSE_REPO_DIR", _REPO.parent / "nhldata_integrations_clickhouse"))
 load_dotenv(_warehouse / ".env", override=False)  # R2_*, CH_USER, CH_PASSWORD

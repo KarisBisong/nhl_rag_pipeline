@@ -1,4 +1,4 @@
-"""Read-only access to the shared R2 lake written by nhldata_integrations_datawarehouse."""
+"""Read-only access to the shared R2 lake written by nhldata_integrations_clickhouse."""
 
 import json
 import os

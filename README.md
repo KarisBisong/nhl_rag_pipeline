@@ -2,11 +2,11 @@
 
 A **retrieval data pipeline** that turns raw NHL play-by-play data into a searchable vector index. It covers the AI data engineering side of RAG (retrieval-augmented generation): ingestion, chunking, embedding, versioning, freshness, data quality and evals.
 
-It is built on top of [nhldata_integrations_datawarehouse](../nhldata_integrations_datawarehouse), which owns extraction. This repo never calls the NHL API: it reads the raw files that pipeline lands in the shared R2 lake and the standings it models in the ClickHouse warehouse.
+It is built on top of [nhldata_integrations_clickhouse](https://github.com/KarisBisong/nhldata_integrations_clickhouse), which owns extraction. This repo never calls the NHL API: it reads the raw files that pipeline lands in the shared R2 lake and the standings it models in the ClickHouse warehouse.
 
 ```mermaid
 flowchart LR
-    subgraph WH["nhldata_integrations_datawarehouse"]
+    subgraph WH["nhldata_integrations_clickhouse"]
         API["NHL API"] --> R2[("R2 lake<br/>nhl/play_by_play/")]
         R2 --> CH[("ClickHouse<br/>marts.fct_standings_daily")]
     end
@@ -80,7 +80,7 @@ Or launch `reindex_job` from the Dagster UI Launchpad with the same config. It b
 
 **1. In the warehouse repo, land some games** (the daily job pulls yesterday; backfill a few dates from the Dagster UI by materializing `nhl_play_by_play_raw` with config `game_date: "2026-12-08"`).
 
-**2. Configure.** Copy `.env.example` to `.env` and set the Postgres password. R2 and ClickHouse credentials are read from the warehouse repo's `.env` (`../nhldata_integrations_datawarehouse/.env`), so they live in one place.
+**2. Configure.** Copy `.env.example` to `.env` and set the Postgres password. R2 and ClickHouse credentials are read from the warehouse repo's `.env` (`../nhldata_integrations_clickhouse/.env`), so they live in one place.
 
 **3. Start pgvector** (port 5433, so it doesn't clash with the warehouse repo's Postgres). The schema is applied on first start.
 ```

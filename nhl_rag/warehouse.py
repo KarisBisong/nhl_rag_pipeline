@@ -1,4 +1,4 @@
-"""Read-only access to the shared ClickHouse warehouse built by nhldata_integrations_datawarehouse."""
+"""Read-only access to the shared ClickHouse warehouse built by nhldata_integrations_clickhouse."""
 
 import os
 
