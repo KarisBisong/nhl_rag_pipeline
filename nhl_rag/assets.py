@@ -1,7 +1,7 @@
 """The RAG data pipeline as Dagster assets.
 
-    nhl_play_by_play_raw  (R2, from nhldata_integrations_datawarehouse)
-    marts/fct_standings_daily  (ClickHouse, from nhldata_integrations_datawarehouse)
+    nhl_play_by_play_raw  (R2, from nhldata_integrations_clickhouse)
+    marts/fct_standings_daily  (ClickHouse, from nhldata_integrations_clickhouse)
             │
             ▼
     game_documents   raw JSON -> one narrative per game   (skips files whose ETag is unchanged)
@@ -29,12 +29,12 @@ from nhl_rag.narrative import RENDERER_VERSION, content_hash, context_title, ren
 play_by_play_raw = dg.AssetSpec(
     "nhl_play_by_play_raw",
     group_name="shared_lake",
-    description="Raw NHL play-by-play JSON in R2 (nhl/play_by_play/), written by nhldata_integrations_datawarehouse.",
+    description="Raw NHL play-by-play JSON in R2 (nhl/play_by_play/), written by nhldata_integrations_clickhouse.",
 )
 standings_mart = dg.AssetSpec(
     ["marts", "fct_standings_daily"],
     group_name="shared_warehouse",
-    description="Daily team standings in ClickHouse, built by nhldata_integrations_datawarehouse.",
+    description="Daily team standings in ClickHouse, built by nhldata_integrations_clickhouse.",
 )
 
 # Retry transient failures (R2, ClickHouse, Postgres) up to 3 times: after 30s, 60s, then 120s.
