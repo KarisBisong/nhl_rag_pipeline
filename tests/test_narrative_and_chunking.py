@@ -75,10 +75,28 @@ def test_chunks_have_context_header_and_stable_ids():
         "game_2026020486:period_3:0", "game_2026020486:overtime:0",
     ]
     for c in chunks:
-        assert c["text"].startswith("VGK at MTL, 2026-12-08 - ")
+        assert c["text"].startswith(
+            "Vegas Golden Knights (VGK) at Montréal Canadiens (MTL), December 8, 2026 (2026-12-08) - "
+        )
         assert c["text"].strip()
         assert c["word_count"] <= MAX_WORDS
         assert c["content_hash"] == content_hash(c["text"])
+
+
+def test_header_from_stored_text_matches_header_from_json():
+    """The pipeline builds headers from stored documents; they must match the
+    header built from raw JSON, with or without standings in the matchup line."""
+    from nhl_rag.narrative import context_title, team_names_from_text
+
+    pbp = load()
+    for standings in (STANDINGS, None):
+        text, _ = render(pbp, standings)
+        names = team_names_from_text(text, "VGK", "MTL")
+        assert names == ("Vegas Golden Knights", "Montréal Canadiens")
+        assert context_title("VGK", "MTL", "2026-12-08", *names) == title(pbp)
+    # Unparseable text falls back to abbreviations.
+    assert context_title("VGK", "MTL", "2026-12-08", *team_names_from_text("x", "VGK", "MTL")) == \
+        "VGK at MTL, December 8, 2026 (2026-12-08)"
 
 
 def test_scoring_correction_changes_only_affected_chunk():

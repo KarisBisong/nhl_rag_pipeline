@@ -7,6 +7,8 @@ re-renders every document.
 """
 
 import hashlib
+import re
+from datetime import date
 
 # Stored on every document; a document with an older version gets re-rendered.
 RENDERER_VERSION = "v2"  # v2: shootout sections no longer say "No goals or penalties" above the goal
@@ -48,10 +50,14 @@ def _section_key(desc: dict) -> str:
     return {"OT": "overtime", "SO": "shootout"}.get(kind, f"period_{desc.get('number')}")
 
 
+def _full_name(team: dict) -> str:
+    """City and team name from the API, e.g. "Montréal Canadiens"."""
+    return f"{_name(team.get('placeName'))} {_name(team.get('commonName'))}".strip()
+
+
 def _team_line(team: dict, standing: dict | None) -> str:
     """"Montréal Canadiens (MTL)", followed by the team's record if standings are available."""
-    full = f"{_name(team.get('placeName'))} {_name(team.get('commonName'))}".strip()
-    line = f"{full} ({team['abbrev']})"
+    line = f"{_full_name(team)} ({team['abbrev']})"
     if standing:
         line += (
             f": {standing['record']}, {standing['points']} pts, "
@@ -161,13 +167,39 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
 
 
 def title(pbp: dict) -> str:
-    """Short context header repeated on every chunk, e.g. 'VGK at MTL, 2026-12-08'."""
-    return context_title(pbp["awayTeam"]["abbrev"], pbp["homeTeam"]["abbrev"], pbp["gameDate"])
+    """The context header repeated on every chunk of this game, built from raw JSON.
+
+    e.g. "Vegas Golden Knights (VGK) at Montréal Canadiens (MTL), December 8, 2026 (2026-12-08)"
+    """
+    away, home = pbp["awayTeam"], pbp["homeTeam"]
+    return context_title(away["abbrev"], home["abbrev"], pbp["gameDate"], _full_name(away), _full_name(home))
 
 
-def context_title(away: str, home: str, game_date) -> str:
-    """The same header as title(), built from stored columns instead of raw JSON."""
-    return f"{away} at {home}, {game_date}"
+def context_title(away: str, home: str, game_date, away_name: str = "", home_name: str = "") -> str:
+    """The same header as title(), built from a stored document's columns.
+
+    Full team names and the written-out date are there because people ask
+    about "the Canadiens on December 8", not "MTL on 2026-12-08"; the
+    abbreviations and ISO date stay so searches using those still match.
+    A missing full name falls back to the abbreviation alone.
+    """
+    d = date.fromisoformat(str(game_date))
+    away_part = f"{away_name} ({away})" if away_name else away
+    home_part = f"{home_name} ({home})" if home_name else home
+    return f"{away_part} at {home_part}, {d:%B} {d.day}, {d.year} ({d.isoformat()})"
+
+
+def team_names_from_text(text: str, away: str, home: str) -> tuple[str, str]:
+    """Full team names read back from a stored document's matchup line
+    (the first line of the summary, written by render), e.g.
+    "Ottawa Senators (OTT) at Montréal Canadiens (MTL)." -> ("Ottawa Senators", "Montréal Canadiens").
+    A name that can't be found comes back as "" (context_title then uses the abbreviation).
+    """
+    lines = text.split("\n")
+    matchup = lines[1] if len(lines) > 1 else ""
+    away_match = re.match(rf"(.+?) \({re.escape(away)}\)", matchup)
+    home_match = re.search(rf" at (.+?) \({re.escape(home)}\)", matchup)
+    return (away_match.group(1) if away_match else "", home_match.group(1) if home_match else "")
 
 
 def sections_from_text(text: str) -> list[dict]:
