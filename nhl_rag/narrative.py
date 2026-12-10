@@ -8,8 +8,11 @@ re-renders every document.
 
 import hashlib
 
+# Stored on every document; a document with an older version gets re-rendered.
 RENDERER_VERSION = "v1"
 
+# The API's penalty codes (descKey) mapped to readable names. Codes not
+# listed here fall back to the code with dashes turned into spaces.
 PENALTY_NAMES = {
     "hooking": "hooking", "tripping": "tripping", "slashing": "slashing",
     "high-sticking": "high-sticking", "interference": "interference",
@@ -20,14 +23,17 @@ PENALTY_NAMES = {
 
 
 def content_hash(text: str) -> str:
+    """SHA-256 of the text. Same text, same hash, so a changed hash means changed text."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _name(d: dict | None) -> str:
+    """The English value of an API name field, e.g. {"default": "Canadiens"} -> "Canadiens"."""
     return (d or {}).get("default", "")
 
 
 def _period_label(desc: dict) -> str:
+    """Human-readable section title for a period: "Period 2", "Overtime" or "Shootout"."""
     kind = desc.get("periodType", "REG")
     if kind == "OT":
         return "Overtime"
@@ -37,11 +43,13 @@ def _period_label(desc: dict) -> str:
 
 
 def _section_key(desc: dict) -> str:
+    """Machine key for a period, used in chunk IDs: "period_2", "overtime" or "shootout"."""
     kind = desc.get("periodType", "REG")
     return {"OT": "overtime", "SO": "shootout"}.get(kind, f"period_{desc.get('number')}")
 
 
 def _team_line(team: dict, standing: dict | None) -> str:
+    """"Montréal Canadiens (MTL)", followed by the team's record if standings are available."""
     full = f"{_name(team.get('placeName'))} {_name(team.get('commonName'))}".strip()
     line = f"{full} ({team['abbrev']})"
     if standing:
@@ -60,6 +68,7 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
     game (from the warehouse); pass None to leave records out.
     Each section is {"key", "title", "lines"}; the chunker uses them.
     """
+    # ---- Lookups: team ID -> abbreviation, player ID -> full name ----
     standings = standings or {}
     away, home = pbp["awayTeam"], pbp["homeTeam"]
     teams_by_id = {away["id"]: away["abbrev"], home["id"]: home["abbrev"]}
@@ -69,6 +78,7 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
     }
 
     def who(pid) -> str:
+        """A player's name from their ID."""
         return players.get(pid, "unknown player")
 
     # Group events by period, in order.
@@ -79,12 +89,14 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
             periods.append((desc, []))
         periods[-1][1].append(play)
 
+    # ---- Final result: who won, and whether it was in regulation, OT or a shootout ----
     last_type = (pbp.get("gameOutcome") or {}).get("lastPeriodType", "REG")
     ending = {"REG": "in regulation", "OT": "in overtime", "SO": "in a shootout"}.get(last_type, "")
     away_score, home_score = away.get("score", 0), home.get("score", 0)
     winner = away if away_score > home_score else home
     loser = home if winner is away else away
 
+    # ---- One section per period: goals and penalties in order, then shots ----
     total_shots = {away["abbrev"]: 0, home["abbrev"]: 0}
     total_pim = {away["abbrev"]: 0, home["abbrev"]: 0}
     sections = []
@@ -97,8 +109,10 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
             det = play.get("details", {})
             team = teams_by_id.get(det.get("eventOwnerTeamId"), "")
             t = play.get("timeInPeriod", "")
+            # Count shots (a goal is also a shot on goal). Shootout attempts don't count.
             if kind in ("shot-on-goal", "goal") and team and desc.get("periodType") != "SO":
                 shots[team] += 1
+            # Goal line: time, team, scorer, shot type, assists, running score.
             if kind == "goal":
                 assists = [who(det[a]) for a in ("assist1PlayerId", "assist2PlayerId") if det.get(a)]
                 line = f"{t} GOAL {team}: {who(det.get('scoringPlayerId'))}"
@@ -108,6 +122,7 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
                 if desc.get("periodType") != "SO":
                     line += f". Score: {away['abbrev']} {det.get('awayScore', 0)}, {home['abbrev']} {det.get('homeScore', 0)}."
                 lines.append(line)
+            # Penalty line: time, team, player, infraction, minutes, who drew it.
             elif kind == "penalty":
                 minutes = det.get("duration", 0)
                 if team:
@@ -121,10 +136,12 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
             total_shots[abbrev] += n
         if desc.get("periodType") != "SO":
             lines.append(f"Shots on goal: {away['abbrev']} {shots[away['abbrev']]}, {home['abbrev']} {shots[home['abbrev']]}.")
+        # Only the shots line was added: say so, so the period still has content.
         if len(lines) == 1:
             lines.insert(0, "No goals or penalties.")
         sections.append({"key": _section_key(desc), "title": _period_label(desc), "lines": lines})
 
+    # ---- Summary section (first): matchup and records, venue, final score, totals ----
     summary = [
         f"{_team_line(away, standings.get(away['abbrev']))} at {_team_line(home, standings.get(home['abbrev']))}.",
         f"Game {pbp['id']}, played {pbp['gameDate']} at {_name(pbp.get('venue'))}.",
@@ -137,6 +154,7 @@ def render(pbp: dict, standings: dict[str, dict] | None = None) -> tuple[str, li
         summary.insert(1, "Records shown are entering the game.")
     sections.insert(0, {"key": "summary", "title": "Summary", "lines": summary})
 
+    # ---- Full text: sections separated by a blank line, each starting with its title ----
     text = "\n\n".join(s["title"] + "\n" + "\n".join(s["lines"]) for s in sections)
     return text, sections
 
@@ -147,6 +165,7 @@ def title(pbp: dict) -> str:
 
 
 def context_title(away: str, home: str, game_date) -> str:
+    """The same header as title(), built from stored columns instead of raw JSON."""
     return f"{away} at {home}, {game_date}"
 
 

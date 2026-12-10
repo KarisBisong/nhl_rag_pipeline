@@ -39,10 +39,13 @@ def fake_embed(model_name, texts):
 
 
 class FakeLake:
+    """In-memory stand-in for the R2 lake. The ETag is an MD5 of the content, like S3's."""
+
     def __init__(self):
         self.files = {}  # key -> (etag, json)
 
     def put(self, key, data):
+        """Add or overwrite a file (a changed file gets a new ETag)."""
         self.files[key] = (hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest(), data)
 
     def list_play_by_play(self):
@@ -54,6 +57,7 @@ class FakeLake:
 
 @pytest.fixture
 def lake(monkeypatch):
+    """Empty the test database, then swap the lake, warehouse and model for fakes."""
     os.environ["PG_DSN"] = os.environ["PG_DSN_TEST"]
     with db.connect() as conn:  # start from an empty store
         for (name,) in conn.execute("select index_name from embedding_indexes").fetchall():
@@ -73,6 +77,7 @@ def lake(monkeypatch):
 
 
 def run_pipeline():
+    """Run the three assets in order and return each one's metadata."""
     ctx = dg.build_asset_context()
     docs = assets.game_documents(ctx).metadata
     chunks = assets.game_chunks(ctx).metadata
@@ -81,6 +86,7 @@ def run_pipeline():
 
 
 def test_pipeline_end_to_end(lake):
+    """First run, no-op re-run, a correction, search, reindex, and a deletion, in sequence."""
     lake.put(KEY, FIXTURE)
 
     # 1. First run: everything is new.

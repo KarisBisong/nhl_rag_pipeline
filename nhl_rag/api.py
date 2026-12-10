@@ -12,10 +12,12 @@ from fastapi import FastAPI, HTTPException, Query
 from nhl_rag import db
 from nhl_rag.embedding import embed_query
 
+# The web app; uvicorn serves it.
 app = FastAPI(title="NHL RAG search")
 
 
 def run_search(q: str, k: int) -> dict:
+    """Embed the question with the active index's model and return the top k chunks."""
     with db.connect() as conn:
         active = db.get_index(conn, "active")
         if active is None:
@@ -27,11 +29,13 @@ def run_search(q: str, k: int) -> dict:
 
 @app.get("/search")
 def search(q: str = Query(..., min_length=3), k: int = Query(5, ge=1, le=20)) -> dict:
+    """GET /search?q=...&k=5: q is the question (3+ characters), k the number of results (1-20)."""
     return run_search(q, k)
 
 
 @app.get("/health")
 def health() -> dict:
+    """GET /health: which index is active, row counts, and how complete the index is."""
     with db.connect() as conn:
         active = db.get_index(conn, "active")
         counts = conn.execute("select (select count(*) from documents), (select count(*) from chunks)").fetchone()

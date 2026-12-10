@@ -21,6 +21,11 @@ from nhl_rag.embedding import MODELS
 
 @contextmanager
 def connect():
+    """Open a Postgres connection with pgvector types registered.
+
+    Use it as `with db.connect() as conn:`. Callers commit; the connection
+    closes when the block ends.
+    """
     with psycopg.connect(os.environ["PG_DSN"]) as conn:
         register_vector(conn)
         yield conn
@@ -36,6 +41,7 @@ def document_versions(conn) -> dict[str, tuple[str, str]]:
 
 def upsert_document(conn, doc: dict) -> bool:
     """Insert or update a document. Returns True if its text changed."""
+    # Read the old hash first, to report whether the text actually changed.
     row = conn.execute(
         "select content_hash from documents where doc_id = %s", (doc["doc_id"],)
     ).fetchone()
@@ -86,13 +92,16 @@ def documents_needing_chunks(conn, chunker_version: str) -> list[tuple]:
 def replace_chunks(conn, doc_id: str, chunks: list[dict]) -> dict[str, int]:
     """Make the doc's chunks exactly `chunks`. Unchanged chunks keep their
     content_hash, so their embeddings stay valid and are not recomputed."""
+    # Current chunks of this document: chunk_id -> content_hash.
     existing = dict(
         conn.execute("select chunk_id, content_hash from chunks where doc_id = %s", (doc_id,)).fetchall()
     )
+    # Delete chunks that no longer exist (e.g. a section got shorter and lost a part).
     new_ids = {c["chunk_id"] for c in chunks}
     stale = [cid for cid in existing if cid not in new_ids]
     if stale:
         conn.execute("delete from chunks where chunk_id = any(%s)", (stale,))
+    # Upsert every chunk, counting the ones whose text is new or different.
     changed = 0
     for c in chunks:
         if existing.get(c["chunk_id"]) != c["content_hash"]:
@@ -116,12 +125,14 @@ def replace_chunks(conn, doc_id: str, chunks: list[dict]) -> dict[str, int]:
 # ---------- embedding indexes ----------
 
 def _safe_ident(name: str) -> sql.Identifier:
+    """Index names become table names in SQL, so only allow the emb_<letters/digits/_> pattern."""
     if not re.fullmatch(r"emb_[a-z0-9_]+", name):
         raise ValueError(f"Bad index name: {name}")
     return sql.Identifier(name)
 
 
 def new_index_name(model_name: str) -> str:
+    """Table name for a new index: emb_<model>_<UTC timestamp>, e.g. emb_bge_small_en_v1_5_20261210t140000."""
     slug = re.sub(r"[^a-z0-9]+", "_", model_name.lower()).strip("_")
     return f"emb_{slug}_{datetime.now(timezone.utc):%Y%m%dt%H%M%S}"
 
@@ -131,6 +142,7 @@ def create_index(conn, model_name: str) -> str:
     name = new_index_name(model_name)
     dim = MODELS[model_name].dim
     ident = _safe_ident(name)
+    # The vector table: one row per chunk.
     conn.execute(
         sql.SQL(
             """
@@ -143,11 +155,13 @@ def create_index(conn, model_name: str) -> str:
             """
         ).format(t=ident, dim=sql.Literal(dim))
     )
+    # HNSW index for fast approximate nearest-neighbour search by cosine distance.
     conn.execute(
         sql.SQL("create index {i} on {t} using hnsw (embedding vector_cosine_ops)").format(
             i=sql.Identifier(f"{name}_hnsw"), t=ident
         )
     )
+    # Register it as 'building': search won't use it until it is activated.
     conn.execute(
         "insert into embedding_indexes (index_name, model_name, dim, status) values (%s, %s, %s, 'building')",
         (name, model_name, dim),
@@ -180,6 +194,7 @@ def pending_chunks(conn, index_name: str) -> list[tuple[str, str, str]]:
 
 
 def upsert_embeddings(conn, index_name: str, rows: list[tuple[str, str, list[float]]]) -> None:
+    """Write (chunk_id, chunk_hash, vector) rows into an index, replacing old vectors."""
     import numpy as np
 
     with conn.cursor() as cur:
@@ -226,6 +241,11 @@ def activate_index(conn, index_name: str) -> None:
 # ---------- search ----------
 
 def search(conn, index_name: str, query_vector: list[float], k: int) -> list[dict]:
+    """The k chunks closest to the query vector, with their game and lake lineage.
+
+    `<=>` is pgvector's cosine distance, so score = 1 - distance
+    (1.0 means identical direction).
+    """
     import numpy as np
 
     rows = conn.execute(

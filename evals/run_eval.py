@@ -21,12 +21,18 @@ from nhl_rag import db
 from nhl_rag.embedding import embed_query
 
 HERE = Path(__file__).parent
-K = 5
+K = 5  # results retrieved per question
 
 
 def score(questions: list[dict], ranked: list[list[dict]]) -> dict:
+    """Compute the metrics from each question's ranked search results.
+
+    Returns {"all": {...}, "<question type>": {...}}, each with n and the
+    average of every metric.
+    """
     groups = defaultdict(list)
     for q, hits in zip(questions, ranked):
+        # Rank of the answer chunk (1 = top result), or None if it wasn't retrieved.
         chunk_ids = [h["chunk_id"] for h in hits]
         rank = chunk_ids.index(q["expected_chunk_id"]) + 1 if q["expected_chunk_id"] in chunk_ids else None
         row = {
@@ -37,6 +43,7 @@ def score(questions: list[dict], ranked: list[list[dict]]) -> dict:
         }
         groups["all"].append(row)
         groups[q["type"]].append(row)
+    # Average each metric within each group.
     return {
         name: {"n": len(rows), **{m: round(sum(r[m] for r in rows) / len(rows), 3) for m in rows[0]}}
         for name, rows in groups.items()
@@ -44,11 +51,13 @@ def score(questions: list[dict], ranked: list[list[dict]]) -> dict:
 
 
 def main():
+    """Run every eval question through search, score it, save and print the results."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--index", help="index table to evaluate (default: the active one)")
     args = parser.parse_args()
 
     questions = [json.loads(line) for line in (HERE / "eval_set.jsonl").read_text().splitlines()]
+    # Pick the index (and its model, which the questions must be embedded with), then search.
     with db.connect() as conn:
         if args.index:
             model = conn.execute(
@@ -59,6 +68,7 @@ def main():
             index, model = db.get_index(conn, "active")
         ranked = [db.search(conn, index, embed_query(model, q["question"]), K) for q in questions]
 
+    # Save to evals/results/<index>.json and print a table.
     results = {"index": index, "model": model, "questions": len(questions), "metrics": score(questions, ranked)}
     (HERE / "results").mkdir(exist_ok=True)
     (HERE / "results" / f"{index}.json").write_text(json.dumps(results, indent=2))

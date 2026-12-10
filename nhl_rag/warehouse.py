@@ -6,6 +6,7 @@ import clickhouse_connect
 
 
 def _client():
+    """A ClickHouse HTTP client (defaults to the warehouse repo's local container on localhost:8123)."""
     return clickhouse_connect.get_client(
         host=os.environ.get("CH_HOST", "localhost"),
         port=int(os.environ.get("CH_PORT", "8123")),
@@ -22,6 +23,7 @@ def standings_on(dates: list[str]) -> dict[tuple[str, str], dict]:
     """
     if not dates:
         return {}
+    # One query for all the dates at once, rather than one per game.
     result = _client().query(
         """
         select toString(standings_date), team_abbrev, record, points,
@@ -31,6 +33,7 @@ def standings_on(dates: list[str]) -> dict[tuple[str, str], dict]:
         """,
         parameters={"dates": sorted(set(dates))},
     )
+    # Turn the rows into a lookup: (date, team) -> that team's standings.
     return {
         (row[0], row[1]): {
             "record": row[2],
