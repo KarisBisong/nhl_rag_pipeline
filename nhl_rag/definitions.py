@@ -1,3 +1,8 @@
+"""Dagster entry point: the assets, checks, jobs and schedule this repo runs.
+
+    dagster dev -m nhl_rag.definitions
+"""
+
 import dagster as dg
 
 from nhl_rag.assets import (
@@ -11,6 +16,8 @@ from nhl_rag.assets import (
     standings_mart,
 )
 
+# Builds documents -> chunks -> embeddings, in dependency order. The upstream
+# lake and warehouse assets aren't in the "rag" group, so they never run here.
 rag_daily_job = dg.define_asset_job(
     name="rag_daily_job",
     selection=dg.AssetSelection.groups("rag"),
@@ -30,6 +37,7 @@ def reindex_job():
     build_and_switch_index()
 
 
+# Everything Dagster loads from this module.
 defs = dg.Definitions(
     assets=[play_by_play_raw, standings_mart, game_documents, game_chunks, game_embeddings],
     asset_checks=[chunks_are_well_formed, active_index_is_complete],

@@ -37,7 +37,9 @@ standings_mart = dg.AssetSpec(
     description="Daily team standings in ClickHouse, built by nhldata_integrations_datawarehouse.",
 )
 
+# Retry transient failures (R2, ClickHouse, Postgres) up to 3 times: after 30s, 60s, then 120s.
 RETRY_POLICY = dg.RetryPolicy(max_retries=3, delay=30, backoff=dg.Backoff.EXPONENTIAL)
+# Chunks embedded and committed together. A crash loses at most one batch.
 EMBED_BATCH = 256
 
 
@@ -45,21 +47,26 @@ EMBED_BATCH = 256
 def game_documents(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
     """One narrative document per finished game, rendered from the lake and
     enriched with each team's record from the warehouse."""
+    # Step 1: list every play-by-play file in the lake (cheap: keys and ETags only).
     objects = lake.list_play_by_play()
 
     with db.connect() as conn:
+        # Step 2: decide which files need work by comparing with what's stored.
         known = db.document_versions(conn)
         # Only download files that are new, changed (new ETag), or were
         # rendered by an older renderer version.
         todo = [o for o in objects if known.get(o.key) != (o.etag, RENDERER_VERSION)]
+        # Step 3: download those files: (lake object, play-by-play JSON, pulled_at).
         games = [(o, *lake.read_json(o.key)) for o in todo]
 
+        # Step 4: fetch both teams' records for every game date, in one query.
         try:
             standings = warehouse.standings_on([pbp["gameDate"] for _, pbp, _ in games])
         except Exception as exc:  # warehouse down: still render, just without records
             context.log.warning(f"Standings unavailable, rendering without records: {exc}")
             standings = {}
 
+        # Step 5: render each game into a narrative and upsert it.
         text_changed = 0
         for obj, pbp, pulled_at in games:
             teams = (pbp["awayTeam"]["abbrev"], pbp["homeTeam"]["abbrev"])
@@ -81,6 +88,7 @@ def game_documents(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
                 "text": text,
             })
 
+        # Step 6: remove documents whose file is no longer in the lake.
         deleted = db.delete_documents_not_in(conn, {o.key for o in objects})
         conn.commit()
 
@@ -104,7 +112,9 @@ def game_chunks(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
     """Section-aware chunks with a context header on each."""
     totals = {"changed": 0, "unchanged": 0, "deleted": 0}
     with db.connect() as conn:
+        # Only documents that are new, changed, or chunked by an older chunker.
         docs = db.documents_needing_chunks(conn, CHUNKER_VERSION)
+        # Rebuild sections from the stored text, chunk them, and sync the chunks table.
         for doc_id, text, away, home, game_date in docs:
             chunks = chunk_document(doc_id, context_title(away, home, game_date), sections_from_text(text))
             for k, v in db.replace_chunks(conn, doc_id, chunks).items():
@@ -138,6 +148,7 @@ def embed_pending(conn, index_name: str, model_name: str, log) -> dict:
 def game_embeddings(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
     """Vectors for every chunk, in the active index (and in any index being built)."""
     with db.connect() as conn:
+        # Step 1: find the active index, or create the first one on the very first run.
         active = db.get_index(conn, "active")
         bootstrap = active is None
         if bootstrap:  # first run: build and activate the first index
@@ -145,6 +156,7 @@ def game_embeddings(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
             active = (db.create_index(conn, model), model)
             conn.commit()
 
+        # Step 2: embed only the chunks that are new or changed.
         index_name, model_name = active
         result = embed_pending(conn, index_name, model_name, context.log)
         coverage = db.index_coverage(conn, index_name)
@@ -171,6 +183,7 @@ def game_embeddings(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
 
 @dg.asset_check(asset=game_chunks, description="No empty chunks; none over the model's size budget.")
 def chunks_are_well_formed() -> dg.AssetCheckResult:
+    """Fails if any chunk is blank, any chunk is over MAX_WORDS, or any document has no chunks."""
     with db.connect() as conn:
         empty, oversized, docs_without_chunks = conn.execute(
             """
@@ -190,6 +203,7 @@ def chunks_are_well_formed() -> dg.AssetCheckResult:
 
 @dg.asset_check(asset=game_embeddings, description="Active index has a current vector for every chunk.")
 def active_index_is_complete() -> dg.AssetCheckResult:
+    """Fails if any chunk has no vector in the active index, or a vector from older text."""
     with db.connect() as conn:
         active = db.get_index(conn, "active")
         if active is None:
@@ -204,6 +218,8 @@ def active_index_is_complete() -> dg.AssetCheckResult:
 # ---------- re-embedding with a new model (zero downtime) ----------
 
 class ReindexConfig(dg.Config):
+    """Run config for reindex_job: which model to build the new index with."""
+
     model_name: str  # a key of nhl_rag.embedding.MODELS, e.g. "bge-base-en-v1.5"
 
 
@@ -212,6 +228,7 @@ def build_and_switch_index(context: dg.OpExecutionContext, config: ReindexConfig
     """Build a new index with another model while the current one keeps
     serving, verify it covers every chunk, then switch search to it."""
     with db.connect() as conn:
+        # Step 1: reuse an unfinished index for this model, or start a new one.
         building = db.get_index(conn, "building")
         if building and building[1] == config.model_name:
             index_name = building[0]  # resume an interrupted reindex
@@ -219,10 +236,13 @@ def build_and_switch_index(context: dg.OpExecutionContext, config: ReindexConfig
             index_name = db.create_index(conn, config.model_name)
             conn.commit()
 
+        # Step 2: embed every chunk. The current index keeps serving search meanwhile.
         result = embed_pending(conn, index_name, config.model_name, context.log)
+        # Step 3: only switch if the new index covers every chunk with current vectors.
         coverage = db.index_coverage(conn, index_name)
         if coverage["missing"] or coverage["stale"]:
             raise dg.Failure(f"{index_name} incomplete, not switching: {coverage}")
+        # Step 4: switch search to the new index and retire the old one, in one transaction.
         previous = db.get_index(conn, "active")
         db.activate_index(conn, index_name)
         conn.commit()
