@@ -1,0 +1,25 @@
+# Pinned dependencies (Python 3.12). Install: pip install -r requirements.txt
+
+# Orchestration (same versions as nhldata_integrations_datawarehouse)
+dagster==1.13.31
+dagster-webserver==1.13.31
+
+# Reading the shared lake (R2) and warehouse (ClickHouse)
+boto3==1.44.19
+clickhouse-connect==1.14.0
+python-dotenv==1.2.4
+
+# Vector store
+psycopg[binary]==3.3.10
+pgvector==0.5.1
+numpy==2.5.5
+
+# Embeddings (runs locally; downloads the model on first use)
+sentence-transformers==6.3.0
+
+# Search API
+fastapi==0.166.0
+uvicorn==0.56.0
+
+# Tests
+pytest==9.2.0

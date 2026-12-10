@@ -1,0 +1,291 @@
+{
+ "id": 2026020486,
+ "season": 20262027,
+ "gameType": 2,
+ "gameDate": "2026-12-08",
+ "venue": {
+  "default": "Centre Bell"
+ },
+ "gameState": "OFF",
+ "awayTeam": {
+  "id": 54,
+  "abbrev": "VGK",
+  "commonName": {
+   "default": "Golden Knights"
+  },
+  "placeName": {
+   "default": "Vegas"
+  },
+  "score": 2
+ },
+ "homeTeam": {
+  "id": 8,
+  "abbrev": "MTL",
+  "commonName": {
+   "default": "Canadiens"
+  },
+  "placeName": {
+   "default": "Montréal"
+  },
+  "score": 3
+ },
+ "gameOutcome": {
+  "lastPeriodType": "OT"
+ },
+ "rosterSpots": [
+  {
+   "playerId": 1,
+   "teamId": 54,
+   "firstName": {
+    "default": "Jack"
+   },
+   "lastName": {
+    "default": "Eichel"
+   },
+   "sweaterNumber": 9
+  },
+  {
+   "playerId": 2,
+   "teamId": 54,
+   "firstName": {
+    "default": "Mark"
+   },
+   "lastName": {
+    "default": "Stone"
+   },
+   "sweaterNumber": 61
+  },
+  {
+   "playerId": 3,
+   "teamId": 54,
+   "firstName": {
+    "default": "Shea"
+   },
+   "lastName": {
+    "default": "Theodore"
+   },
+   "sweaterNumber": 27
+  },
+  {
+   "playerId": 11,
+   "teamId": 8,
+   "firstName": {
+    "default": "Cole"
+   },
+   "lastName": {
+    "default": "Caufield"
+   },
+   "sweaterNumber": 13
+  },
+  {
+   "playerId": 12,
+   "teamId": 8,
+   "firstName": {
+    "default": "Nick"
+   },
+   "lastName": {
+    "default": "Suzuki"
+   },
+   "sweaterNumber": 14
+  },
+  {
+   "playerId": 13,
+   "teamId": 8,
+   "firstName": {
+    "default": "Lane"
+   },
+   "lastName": {
+    "default": "Hutson"
+   },
+   "sweaterNumber": 48
+  },
+  {
+   "playerId": 14,
+   "teamId": 8,
+   "firstName": {
+    "default": "Juraj"
+   },
+   "lastName": {
+    "default": "Slafkovsky"
+   },
+   "sweaterNumber": 20
+  }
+ ],
+ "plays": [
+  {
+   "eventId": 1,
+   "periodDescriptor": {
+    "number": 1,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "00:00",
+   "typeDescKey": "period-start",
+   "details": {}
+  },
+  {
+   "eventId": 2,
+   "periodDescriptor": {
+    "number": 1,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "03:10",
+   "typeDescKey": "shot-on-goal",
+   "details": {
+    "eventOwnerTeamId": 54
+   }
+  },
+  {
+   "eventId": 3,
+   "periodDescriptor": {
+    "number": 1,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "05:12",
+   "typeDescKey": "goal",
+   "details": {
+    "eventOwnerTeamId": 8,
+    "scoringPlayerId": 11,
+    "assist1PlayerId": 12,
+    "assist2PlayerId": 13,
+    "shotType": "wrist",
+    "awayScore": 0,
+    "homeScore": 1
+   }
+  },
+  {
+   "eventId": 4,
+   "periodDescriptor": {
+    "number": 1,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "08:40",
+   "typeDescKey": "penalty",
+   "details": {
+    "eventOwnerTeamId": 54,
+    "committedByPlayerId": 2,
+    "drawnByPlayerId": 14,
+    "descKey": "hooking",
+    "duration": 2
+   }
+  },
+  {
+   "eventId": 5,
+   "periodDescriptor": {
+    "number": 1,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "20:00",
+   "typeDescKey": "period-end",
+   "details": {}
+  },
+  {
+   "eventId": 6,
+   "periodDescriptor": {
+    "number": 2,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "02:00",
+   "typeDescKey": "shot-on-goal",
+   "details": {
+    "eventOwnerTeamId": 8
+   }
+  },
+  {
+   "eventId": 7,
+   "periodDescriptor": {
+    "number": 2,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "11:31",
+   "typeDescKey": "goal",
+   "details": {
+    "eventOwnerTeamId": 54,
+    "scoringPlayerId": 1,
+    "assist1PlayerId": 3,
+    "shotType": "snap",
+    "awayScore": 1,
+    "homeScore": 1
+   }
+  },
+  {
+   "eventId": 8,
+   "periodDescriptor": {
+    "number": 2,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "20:00",
+   "typeDescKey": "period-end",
+   "details": {}
+  },
+  {
+   "eventId": 9,
+   "periodDescriptor": {
+    "number": 3,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "07:45",
+   "typeDescKey": "goal",
+   "details": {
+    "eventOwnerTeamId": 54,
+    "scoringPlayerId": 2,
+    "shotType": "backhand",
+    "awayScore": 2,
+    "homeScore": 1
+   }
+  },
+  {
+   "eventId": 10,
+   "periodDescriptor": {
+    "number": 3,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "17:02",
+   "typeDescKey": "goal",
+   "details": {
+    "eventOwnerTeamId": 8,
+    "scoringPlayerId": 14,
+    "assist1PlayerId": 12,
+    "shotType": "slap",
+    "awayScore": 2,
+    "homeScore": 2
+   }
+  },
+  {
+   "eventId": 11,
+   "periodDescriptor": {
+    "number": 3,
+    "periodType": "REG"
+   },
+   "timeInPeriod": "20:00",
+   "typeDescKey": "period-end",
+   "details": {}
+  },
+  {
+   "eventId": 12,
+   "periodDescriptor": {
+    "number": 4,
+    "periodType": "OT"
+   },
+   "timeInPeriod": "02:14",
+   "typeDescKey": "goal",
+   "details": {
+    "eventOwnerTeamId": 8,
+    "scoringPlayerId": 11,
+    "assist1PlayerId": 13,
+    "shotType": "wrist",
+    "awayScore": 2,
+    "homeScore": 3
+   }
+  },
+  {
+   "eventId": 13,
+   "periodDescriptor": {
+    "number": 4,
+    "periodType": "OT"
+   },
+   "timeInPeriod": "02:14",
+   "typeDescKey": "game-end",
+   "details": {}
+  }
+ ]
+}

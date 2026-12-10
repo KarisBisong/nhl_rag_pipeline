@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.tmp_dagster_home_*/
+dagster_home/
+evals/results/
+.DS_Store
+.vscode/
