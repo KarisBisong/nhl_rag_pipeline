@@ -1,6 +1,6 @@
 # Pinned dependencies (Python 3.12). Install: pip install -r requirements.txt
 
-# Orchestration (same versions as nhldata_integrations_datawarehouse)
+# Orchestration (same versions as nhldata_integrations_clickhouse)
 dagster==1.13.31
 dagster-webserver==1.13.31
 
