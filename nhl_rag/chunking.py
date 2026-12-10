@@ -4,7 +4,8 @@ Structure-aware: one chunk per section (summary, each period, overtime,
 shootout), so a chunk never mixes two periods. A section longer than
 MAX_WORDS is split at line boundaries, never mid-sentence.
 
-Every chunk starts with a context header ("VGK at MTL, 2026-12-08 - Period 2")
+Every chunk starts with a context header ("Vegas Golden Knights (VGK) at
+Montréal Canadiens (MTL), December 8, 2026 (2026-12-08) - Period 2")
 so it still says which game it belongs to once it's retrieved on its own.
 
 Bump CHUNKER_VERSION whenever this logic changes; the pipeline then
@@ -14,7 +15,7 @@ re-chunks every document (and only re-embeds chunks whose text changed).
 from nhl_rag.narrative import content_hash
 
 # Stored on every chunk; a chunk with an older version gets re-chunked.
-CHUNKER_VERSION = "v1"
+CHUNKER_VERSION = "v2"  # v2: header has full team names and a written-out date
 # bge-small reads up to 512 tokens; 250 words stays well under that.
 MAX_WORDS = 250
 
@@ -28,7 +29,7 @@ def chunk_document(doc_id: str, context: str, sections: list[dict]) -> list[dict
     """Cut one document into chunks.
 
     doc_id    the document's ID, used as the prefix of every chunk ID
-    context   the game header, e.g. "VGK at MTL, 2026-12-08"
+    context   the game header, from narrative.title or narrative.context_title
     sections  from narrative.render: [{"key", "title", "lines"}, ...]
 
     Returns one dict per chunk, shaped like a row of the chunks table.

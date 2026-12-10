@@ -22,7 +22,9 @@ import dagster as dg
 from nhl_rag import db, lake, warehouse
 from nhl_rag.chunking import CHUNKER_VERSION, MAX_WORDS, chunk_document
 from nhl_rag.embedding import embed_documents
-from nhl_rag.narrative import RENDERER_VERSION, content_hash, context_title, render, sections_from_text, title
+from nhl_rag.narrative import (
+    RENDERER_VERSION, content_hash, context_title, render, sections_from_text, team_names_from_text,
+)
 
 # Upstream assets owned by the warehouse repo. Declared here so Dagster draws
 # the cross-repo lineage; this repo never materializes them.
@@ -116,7 +118,8 @@ def game_chunks(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
         docs = db.documents_needing_chunks(conn, CHUNKER_VERSION)
         # Rebuild sections from the stored text, chunk them, and sync the chunks table.
         for doc_id, text, away, home, game_date in docs:
-            chunks = chunk_document(doc_id, context_title(away, home, game_date), sections_from_text(text))
+            header = context_title(away, home, game_date, *team_names_from_text(text, away, home))
+            chunks = chunk_document(doc_id, header, sections_from_text(text))
             for k, v in db.replace_chunks(conn, doc_id, chunks).items():
                 totals[k] += v
         conn.commit()
