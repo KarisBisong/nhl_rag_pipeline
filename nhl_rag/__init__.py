@@ -13,6 +13,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# Root of this repo (the folder that contains nhl_rag/).
 _REPO = Path(__file__).resolve().parents[1]
 
 load_dotenv(_REPO / ".env")  # this repo first: its values take priority
