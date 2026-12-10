@@ -27,7 +27,7 @@ flowchart LR
 |---|---|
 | **Unstructured data from structured sources** | Each game's play-by-play JSON is rendered into a readable narrative (summary, each period, overtime), enriched with both teams' records from the warehouse. Rendering is deterministic, so text only changes when the data does. |
 | **Incremental at every step** | `game_documents` only downloads lake files whose **ETag** changed. `game_chunks` only re-chunks changed documents. `game_embeddings` only embeds chunks whose **content hash** changed. A re-run with no new data does no work. |
-| **Structure-aware chunking** | One chunk per game section, split at line boundaries if over 250 words. Each chunk starts with a **context header** (`VGK at MTL, 2026-12-08 - Period 2`) so it still makes sense once retrieved on its own. |
+| **Structure-aware chunking** | One chunk per game section, split at line boundaries if over 250 words. Each chunk starts with a **context header** (`Vegas Golden Knights (VGK) at Montréal Canadiens (MTL), December 8, 2026 (2026-12-08) - Period 2`) so it still makes sense once retrieved on its own. |
 | **Stable chunk IDs** | IDs come from section, not position (`game_2026020486:period_2:0`). A scoring correction in period 2 re-embeds 1 chunk, not the whole game. |
 | **Versioned indexes, zero-downtime re-embed** | Each embedding model gets its own index table. `reindex_job` builds a new one while the old one keeps serving, checks it covers every chunk, then switches in one transaction. |
 | **Sync with the source** | A file removed from the lake removes its document, chunks and vectors (`ON DELETE CASCADE`). Renderer/chunker version bumps re-process everything affected. |
