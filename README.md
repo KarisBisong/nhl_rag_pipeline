@@ -150,15 +150,39 @@ nhl_rag_pipeline/
 
 ## Results
 
-*Fill in after the first eval run.*
+First run, December 2026: 39 games (2026-12-04 to 2026-12-09), 165 chunks, 122 eval questions (`evals/eval_set.jsonl`), model `bge-small-en-v1.5`.
 
-| Index | Model | Chunker | hit@1 | hit@5 | game@5 | MRR |
-|---|---|---|---|---|---|---|
-| | bge-small-en-v1.5 | v1 | | | | |
+### Retrieval
+
+| Chunker | Context header | hit@1 | hit@5 | game@5 | MRR |
+|---|---|---|---|---|---|
+| v1 | `OTT at MTL, 2026-12-06 - Period 3` | 32% | 38% | 99% | 0.34 |
+| v2 | `Ottawa Senators (OTT) at Montréal Canadiens (MTL), December 6, 2026 (2026-12-06) - Period 3` | 44% | **100%** | 100% | 0.65 |
+
+By question type (hit@5, v1 → v2): who won 100% → 100%, first goal 5% → 100%, penalty 15% → 100%, overtime winner 0% → 100%.
+
+**What changed:** with v1, search almost always found the right game (game@5 99%) but returned its summary instead of the period holding the answer. Questions name teams in full ("the Senators at the Canadiens on December 6, 2026"), and only the summary chunk contained full names. Putting full names and a written-out date in every chunk's header fixed it.
+
+**What's left:** hit@1 is 44% because every period chunk of a game now shares the same header, so they score alike. Re-ranking (see roadmap) is the next lever.
+
+### Incremental processing
+
+| Change | Documents re-rendered | Text changed | Chunks re-embedded |
+|---|---|---|---|
+| First run | 39 | 39 | 165 of 165 |
+| Re-run, no new data | 0 | 0 | 0 |
+| Renderer v2 (shootout bug fix) | 39 | 2 | **2 of 165** |
+| Chunker v2 (new headers) | 0 | 0 | 165 of 165 (every header changed) |
+
+The renderer v2 fix: shootout sections said "No goals or penalties" right above the shootout goal. Only the two shootout games' text changed, so only their two shootout chunks were re-embedded.
+
+### Data coverage
+
+14 of the 39 games have team records in their documents: the warehouse has standings for 2026-12-04 and 2026-12-08 only. The other games render without records, as designed.
 
 ## Roadmap
 
-- [ ] **Chunker v2:** put full team names and a spelled-out date in the context header. Eval questions say "the Canadiens on December 8", while v1 headers say "MTL, 2026-12-08"; measure the difference.
+- [x] **Chunker v2:** full team names and a spelled-out date in the context header. hit@5 went from 38% to 100% (see Results).
 - [ ] **Hybrid search:** combine pgvector with Postgres full-text search (BM25-style) and compare on the eval set.
 - [ ] **Metadata filtering:** extract team and date from the question and filter before vector search.
 - [ ] **Re-ranking:** a cross-encoder over the top 20 results.
