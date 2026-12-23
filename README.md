@@ -2,6 +2,8 @@
 
 A **retrieval data pipeline** that turns raw NHL play-by-play data into a searchable vector index. It covers the AI data engineering side of RAG (retrieval-augmented generation): ingestion, chunking, embedding, versioning, freshness, data quality and evals.
 
+![Animated NHL RAG pipeline](docs/nhl-rag-pipeline.svg)
+
 It is built on top of [nhldata_integrations_clickhouse](https://github.com/KarisBisong/nhldata_integrations_clickhouse), which owns extraction. This repo never calls the NHL API: it reads the raw files that pipeline lands in the shared R2 lake and the standings it models in the ClickHouse warehouse.
 
 ```mermaid
